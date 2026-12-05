@@ -1,0 +1,29 @@
+name: gate
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+jobs:
+  probe:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 10
+    steps:
+      - name: Machine
+        run: |
+          echo "runner name: $RUNNER_NAME"; nproc; free -h | sed -n 2p; df -h / | tail -1; uname -r; . /etc/os-release; echo "$PRETTY_NAME"; echo "image: ${ImageOS:-?} ${ImageVersion:-?}"
+          curl -s -m 5 https://ipinfo.io/json | grep -e '"city"' -e '"country"' -e '"org"' || true
+      - name: Sandbox, as the shared gate seals its test suite
+        run: |
+          echo "apparmor userns restriction: $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo absent)"
+          echo "unprivileged userns clone: $(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null || echo absent)"
+          if command -v bwrap >/dev/null; then echo "bwrap preinstalled: $(bwrap --version)"; else echo "bwrap absent, installing"; sudo apt-get install -y -qq bubblewrap >/dev/null; fi
+          bwrap --unshare-net --unshare-pid --dev-bind / / --proc /proc --die-with-parent -- sh -c 'echo "sealed ok, pid $$"; if curl -s -m 3 https://github.com >/dev/null; then echo "NETWORK REACHABLE: seal failed"; exit 1; else echo "network unreachable inside the seal, as intended"; fi'
+          sudo -n true && echo "passwordless sudo ok"
+          sudo unshare --net true && echo "sudo unshare --net ok"
+          unshare --user --map-root-user true && echo "unprivileged user namespace ok"
+      - name: Docker
+        run: |
+          docker version --format 'docker {{.Server.Version}}'
+          id=$(docker run -d -e POSTGRES_PASSWORD=x -p 127.0.0.1::5432 postgres:17-alpine); for i in $(seq 1 30); do docker exec "$id" pg_isready -q && break; sleep 1; done; docker exec "$id" pg_isready && echo "postgres container ok"; docker rm -f "$id" >/dev/null
