@@ -1,0 +1,13 @@
+name: hello
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+jobs:
+  hello:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 5
+    steps:
+      - run: echo "called workflow owned by another account ran on $RUNNER_NAME"
