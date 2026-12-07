@@ -23,6 +23,12 @@ jobs:
           sudo -n true && echo "passwordless sudo ok"
           sudo unshare --net true && echo "sudo unshare --net ok"
           unshare --user --map-root-user true && echo "unprivileged user namespace ok"
+      - name: Tools on the image
+        run: |
+          for t in node npm bun pg_dump psql jq gh setsid curl python3 git docker chromium google-chrome; do if command -v $t >/dev/null; then echo "$t: $($t --version 2>&1 | head -1)"; else echo "$t: absent"; fi; done
+          echo "RUNNER_TOOL_CACHE=$RUNNER_TOOL_CACHE: $(ls "$RUNNER_TOOL_CACHE" 2>/dev/null | tr '\n' ' ')"
+          ls "$RUNNER_TOOL_CACHE/node" 2>/dev/null | tr '\n' ' ' || true
+          echo "user $(id -un) uid $(id -u) home $HOME tmp ${TMPDIR:-unset} groups $(id -Gn)"
       - name: Docker
         run: |
           docker version --format 'docker {{.Server.Version}}'
