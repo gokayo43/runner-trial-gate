@@ -18,7 +18,7 @@ jobs:
         run: |
           echo "apparmor userns restriction: $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo absent)"
           echo "unprivileged userns clone: $(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null || echo absent)"
-          if command -v bwrap >/dev/null; then echo "bwrap preinstalled: $(bwrap --version)"; else echo "bwrap absent, installing"; sudo apt-get install -y -qq bubblewrap >/dev/null; fi
+          if command -v bwrap >/dev/null; then echo "bwrap preinstalled: $(bwrap --version)"; else echo "bwrap absent, installing"; t0=$(date +%s); sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq bubblewrap >/dev/null; echo "installed in $(( $(date +%s) - t0 )) s: $(bwrap --version)"; fi
           bwrap --unshare-net --unshare-pid --dev-bind / / --proc /proc --die-with-parent -- sh -c 'echo "sealed ok, pid $$"; if curl -s -m 3 https://github.com >/dev/null; then echo "NETWORK REACHABLE: seal failed"; exit 1; else echo "network unreachable inside the seal, as intended"; fi'
           sudo -n true && echo "passwordless sudo ok"
           sudo unshare --net true && echo "sudo unshare --net ok"
